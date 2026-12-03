@@ -248,7 +248,7 @@ def test_cli_sweep_then_render_publishes_the_finding_text(
     monkeypatch.setattr(
         cli,
         "list_estate",
-        lambda _owner, hidden: classify_repositories([row], hidden),
+        lambda _owner, hidden, rulings: classify_repositories([row], hidden, rulings),
     )
     monkeypatch.setattr(cli, "build_config", lambda *_args: _config(clone.parent))
     monkeypatch.setattr(cli, "github_token", lambda: None)

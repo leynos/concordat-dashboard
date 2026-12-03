@@ -79,6 +79,7 @@
         <tr class="{{ 'border-b-2 border-b-ink ' if row.number % 5 == 0 }}hover:bg-paper-deep/70">
           <td class="hidden border border-rule px-1 text-right text-[13px] tabular-nums sm:table-cell">{{ row.number }}</td>
           <th scope="row" class="sticky left-0 z-10 max-w-[8.5rem] min-w-[8.5rem] truncate border border-rule border-r-2 border-r-ink bg-paper px-1 text-left text-[15px] font-bold sm:max-w-[11.5rem] sm:min-w-[11.5rem]">
+            {%- if row.pending_reason is not none %}<span title="Pending ruling: {{ row.pending_reason }}" class="mr-0.5 text-print-red"><span aria-hidden="true">&dagger;</span><span class="sr-only">Pending ruling: </span></span>{% endif -%}
             <a href="repos/{{ row.name }}.html" class="hover:underline">{{ row.name }}</a>
           </th>
           <td class="hidden border border-rule px-1 font-mono text-[10px] tracking-tighter sm:table-cell"><a href="{{ row.url }}/commit/{{ row.sha }}" title="{{ row.sha }}">{{ row.sha[:7] }}</a></td>
@@ -131,6 +132,16 @@
       <p class="mt-2 text-[13px]">
         Left out of the sweep: {{ excluded.forks }} forks, {{ excluded.archived }} archived and {{ excluded.empty }} empty repositories{% if excluded.private is not none %}; {{ excluded.private }} private repositories not shown{% endif %}.
       </p>
+      {% if excluded.named %}
+      <p class="mt-1 text-[13px]">
+        Excluded by ruling: {% for ruling in excluded.named %}{{ ruling.name }} ({{ ruling.reason }}){{ '; ' if not loop.last else '.' }}{% endfor %}
+      </p>
+      {% endif %}
+      {% if excluded.pending %}
+      <p class="mt-1 text-[13px]">
+        <span class="text-print-red" aria-hidden="true">&dagger;</span> Pending a scope ruling, still swept and counted: {% for ruling in excluded.pending %}{{ ruling.name }}{{ ', ' if not loop.last else '.' }}{% endfor %}
+      </p>
+      {% endif %}
       {% if not authenticated %}
       <p class="mt-1 text-[13px] font-black uppercase text-print-red">
         Unauthenticated run: no GitHub token was found, so rules that need the API may show as indeterminate.

@@ -67,6 +67,8 @@ class RowView:
     sha: str
     marks: tuple[MarkView, ...]
     results: tuple[int, ...]
+    # The public reason when the repository awaits a scope ruling; else None.
+    pending_reason: str | None = None
 
 
 @dataclasses.dataclass(frozen=True, slots=True)
@@ -164,6 +166,7 @@ def row_of(number: int, repo: RepoResult, sweep: Sweep) -> RowView:
     cells = [repo.cells[rule.id] for rule in sweep.rules]
     tally = collections.Counter(cell.state for cell in cells)
     findings = sum(len(cell.findings) for cell in cells)
+    pending = {ruling.name: ruling.reason for ruling in sweep.excluded.pending}
     return RowView(
         number=number,
         name=repo.name,
@@ -174,6 +177,7 @@ def row_of(number: int, repo: RepoResult, sweep: Sweep) -> RowView:
             for rule, cell in zip(sweep.rules, cells, strict=True)
         ),
         results=(*(tally[state] for state in STATE_ORDER), findings),
+        pending_reason=pending.get(repo.name),
     )
 
 
