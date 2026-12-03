@@ -262,11 +262,13 @@ def _write_exclusions(
 
 
 def _stub_sweep(
-    monkeypatch: pytest.MonkeyPatch,
-    clone: pathlib.Path,
-    rows: list[dict[str, typ.Any]],
+    monkeypatch: pytest.MonkeyPatch, clone: pathlib.Path, names: tuple[str, ...]
 ) -> None:
-    """List *rows*, sweep the local clone and use no token, in place of GitHub."""
+    """List public repositories *names*, sweep the local clone, use no token."""
+    rows = [
+        {"name": n, "isFork": False, "isArchived": False, "visibility": "PUBLIC"}
+        for n in names
+    ]
     monkeypatch.setattr(
         cli,
         "list_estate",
@@ -281,8 +283,7 @@ def test_cli_sweep_then_render_publishes_the_finding_text(
     clone: pathlib.Path, tmp_path: pathlib.Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     """The whole path: list, sweep, persist as JSON, render pages from the file."""
-    row = {"name": "demo", "isFork": False, "isArchived": False, "visibility": "PUBLIC"}
-    _stub_sweep(monkeypatch, clone, [row])
+    _stub_sweep(monkeypatch, clone, ("demo",))
     sweep_file, site = tmp_path / "sweep.json", tmp_path / "site"
     cli.app(
         ["sweep", str(sweep_file), "--hidden-private", "11"],
@@ -301,10 +302,6 @@ def test_cli_sweep_applies_the_exclusions_file(
     clone: pathlib.Path, tmp_path: pathlib.Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     """`--exclusions` drops one repository and marks another, end to end."""
-    rows = [
-        {"name": n, "isFork": False, "isArchived": False, "visibility": "PUBLIC"}
-        for n in ("demo", "mirror")
-    ]
     exclusions = _write_exclusions(
         tmp_path,
         (
@@ -312,7 +309,7 @@ def test_cli_sweep_applies_the_exclusions_file(
             ("demo", "pending", "ruling awaited"),
         ),
     )
-    _stub_sweep(monkeypatch, clone, rows)
+    _stub_sweep(monkeypatch, clone, ("demo", "mirror"))
     sweep_file, site = tmp_path / "sweep.json", tmp_path / "site"
     args = ["sweep", str(sweep_file), "--exclusions", str(exclusions)]
     cli.app(args, result_action="return_value")
@@ -338,14 +335,10 @@ def test_only_limits_the_pending_list_to_the_swept_repositories(
     clone: pathlib.Path, tmp_path: pathlib.Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     """The footer must not call an unswept repository swept and counted."""
-    rows = [
-        {"name": n, "isFork": False, "isArchived": False, "visibility": "PUBLIC"}
-        for n in ("demo", "other")
-    ]
     exclusions = _write_exclusions(
         tmp_path, (("demo", "pending", "awaited"), ("other", "pending", "awaited"))
     )
-    _stub_sweep(monkeypatch, clone, rows)
+    _stub_sweep(monkeypatch, clone, ("demo", "other"))
     sweep_file = tmp_path / "sweep.json"
     args = ["sweep", str(sweep_file), "--exclusions", str(exclusions), "--only", "demo"]
     cli.app(args, result_action="return_value")
