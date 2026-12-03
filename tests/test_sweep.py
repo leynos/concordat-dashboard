@@ -240,6 +240,27 @@ def test_a_fully_degraded_run_is_an_error_and_a_partial_one_is_not(
     log_outcome((), 0.0)
 
 
+def _write_exclusions(
+    directory: pathlib.Path, entries: tuple[tuple[str, str, str], ...]
+) -> pathlib.Path:
+    """Write an exclusions file of (name, status, reason) entries.
+
+    Returns
+    -------
+    pathlib.Path
+        The file.
+    """
+    path = directory / "exclusions.toml"
+    path.write_text(
+        "".join(
+            f'[[repository]]\nname = "{n}"\nstatus = "{st}"\nreason = "{why}"\n'
+            for n, st, why in entries
+        ),
+        "utf-8",
+    )
+    return path
+
+
 def _stub_sweep(
     monkeypatch: pytest.MonkeyPatch,
     clone: pathlib.Path,
@@ -284,17 +305,12 @@ def test_cli_sweep_applies_the_exclusions_file(
         {"name": n, "isFork": False, "isArchived": False, "visibility": "PUBLIC"}
         for n in ("demo", "mirror")
     ]
-    exclusions = tmp_path / "exclusions.toml"
-    entries = (
-        ("mirror", "excluded", "upstream copy"),
-        ("demo", "pending", "ruling awaited"),
-    )
-    exclusions.write_text(
-        "".join(
-            f'[[repository]]\nname = "{n}"\nstatus = "{st}"\nreason = "{why}"\n'
-            for n, st, why in entries
+    exclusions = _write_exclusions(
+        tmp_path,
+        (
+            ("mirror", "excluded", "upstream copy"),
+            ("demo", "pending", "ruling awaited"),
         ),
-        "utf-8",
     )
     _stub_sweep(monkeypatch, clone, rows)
     sweep_file, site = tmp_path / "sweep.json", tmp_path / "site"
@@ -326,13 +342,8 @@ def test_only_limits_the_pending_list_to_the_swept_repositories(
         {"name": n, "isFork": False, "isArchived": False, "visibility": "PUBLIC"}
         for n in ("demo", "other")
     ]
-    exclusions = tmp_path / "exclusions.toml"
-    exclusions.write_text(
-        "".join(
-            f'[[repository]]\nname = "{n}"\nstatus = "pending"\nreason = "awaited"\n'
-            for n in ("demo", "other")
-        ),
-        "utf-8",
+    exclusions = _write_exclusions(
+        tmp_path, (("demo", "pending", "awaited"), ("other", "pending", "awaited"))
     )
     _stub_sweep(monkeypatch, clone, rows)
     sweep_file = tmp_path / "sweep.json"
