@@ -35,6 +35,36 @@ class Rulings:
 NO_RULINGS = Rulings()
 
 
+def _repository_tables(document: dict[str, object]) -> list[object]:
+    """Return the `[[repository]]` tables, rejecting any other file shape.
+
+    A misspelt header (`[[repositories]]`) or a non-array `repository` would
+    otherwise read as an empty file and quietly put every excluded repository
+    back in the sweep.
+
+    Returns
+    -------
+    list[object]
+        The entries; empty only when the file says so with `repository = []`
+        or holds no keys at all.
+
+    Raises
+    ------
+    RulingsFileError
+        If the file has a key other than `repository`, or `repository` is not
+        an array.
+    """
+    unknown = sorted(set(document) - {"repository"})
+    if unknown:
+        message = f"unexpected top-level key(s) {unknown}; use [[repository]]"
+        raise RulingsFileError(message)
+    tables = document.get("repository", [])
+    if not isinstance(tables, list):
+        message = "`repository` must be an array of tables: use [[repository]]"
+        raise RulingsFileError(message)
+    return list(tables)
+
+
 def _entry_of(raw: object, seen: set[str]) -> tuple[str, Ruling]:
     """Validate one `[[repository]]` table.
 
@@ -88,7 +118,7 @@ def parse_rulings(text: str) -> Rulings:
 
     Examples
     --------
-    >>> text = '[[repository]]\\nname = "a"\\nstatus = "excluded"\\nreason = "demo"'
+    >>> text = '[[repository]]\nname = "a"\nstatus = "excluded"\nreason = "demo"'
     >>> parse_rulings(text).excluded[0].name
     'a'
     """
@@ -98,7 +128,8 @@ def parse_rulings(text: str) -> Rulings:
         message = f"the exclusions file is not valid TOML: {error}"
         raise RulingsFileError(message) from None
     seen: set[str] = set()
-    entries = [_entry_of(raw, seen) for raw in document.get("repository", [])]
+    tables = _repository_tables(document)
+    entries = [_entry_of(raw, seen) for raw in tables]
 
     return Rulings(_with_status(entries, EXCLUDED), _with_status(entries, PENDING))
 

@@ -94,8 +94,8 @@ def _present(
 ) -> tuple[Ruling, ...]:
     """Keep the rulings whose repository is in *rows*, noting those that are not.
 
-    A name that is not listed (renamed, deleted or private) is not shown: the
-    page names only repositories it can see.
+    A name that is not listed (renamed, deleted or private) is neither shown nor
+    logged: the page and the run log name only repositories they can see.
 
     Returns
     -------
@@ -103,9 +103,10 @@ def _present(
         The rulings with a matching row, in their given order.
     """
     listed = {row["name"] for row in rows}
-    for ruling in rulings:
-        if ruling.name not in listed:
-            log.info("ruling for %s matches no swept repository; ignored", ruling.name)
+    # A count, never names: an unmatched name may be a private repository.
+    unmatched = sum(1 for ruling in rulings if ruling.name not in listed)
+    if unmatched:
+        log.info("%d ruling(s) match no swept repository; ignored", unmatched)
     return tuple(r for r in rulings if r.name in listed)
 
 

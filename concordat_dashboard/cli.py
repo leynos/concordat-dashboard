@@ -76,8 +76,12 @@ def _sweep(options: SweepOptions) -> str:
     rulings = load_rulings(options.exclusions)
     estate = list_estate(options.owner, options.hidden_private, rulings)
     if options.only:
+        # The footer says pending repositories are swept, so list only those.
+        pending = tuple(r for r in estate.excluded.pending if r.name in options.only)
         estate = dataclasses.replace(
-            estate, names=tuple(n for n in estate.names if n in options.only)
+            estate,
+            names=tuple(n for n in estate.names if n in options.only),
+            excluded=dataclasses.replace(estate.excluded, pending=pending),
         )
     config = build_config(options.owner, locations, github_token())
     return dumps(run_sweep(config, estate, options.workers))

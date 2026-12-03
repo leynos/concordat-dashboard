@@ -79,12 +79,20 @@ def test_the_tracked_file_parses_with_both_statuses() -> None:
         '[[repository]]\nname = ""\nstatus = "excluded"\nreason = "x"',
         '[[repository]]\nname = "a"\nstatus = "excluded"\nreason = "x"\n' * 2,
         "repository = [1]",
+        '[[repositories]]\nname = "a"\nstatus = "excluded"\nreason = "x"',
+        'repository = "a"',
+        "repository = {}",
     ],
 )
 def test_a_malformed_file_fails_loudly(text: str) -> None:
     """A typo must stop the run rather than change the counts."""
     with pytest.raises(RulingsFileError):
         parse_rulings(text)
+
+
+def test_an_explicitly_empty_file_is_valid() -> None:
+    """`repository = []` and a blank file both say there are no rulings."""
+    assert parse_rulings("repository = []") == parse_rulings(""), "both are empty"
 
 
 def test_a_missing_file_fails_loudly(tmp_path: pathlib.Path) -> None:

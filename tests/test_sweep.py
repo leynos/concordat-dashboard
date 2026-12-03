@@ -3,6 +3,7 @@
 import concurrent.futures as cf
 import dataclasses
 import datetime as dt
+import json
 import pathlib
 import typing as typ
 
@@ -239,19 +240,28 @@ def test_a_fully_degraded_run_is_an_error_and_a_partial_one_is_not(
     log_outcome((), 0.0)
 
 
+def _stub_sweep(
+    monkeypatch: pytest.MonkeyPatch,
+    clone: pathlib.Path,
+    rows: list[dict[str, typ.Any]],
+) -> None:
+    """List *rows*, sweep the local clone and use no token, in place of GitHub."""
+    monkeypatch.setattr(
+        cli,
+        "list_estate",
+        lambda _owner, hidden, rulings: classify_repositories(rows, hidden, rulings),
+    )
+    monkeypatch.setattr(cli, "build_config", lambda *_args: _config(clone.parent))
+    monkeypatch.setattr(cli, "github_token", lambda: None)
+
+
 @pytest.mark.usefixtures("in_process_pool")
 def test_cli_sweep_then_render_publishes_the_finding_text(
     clone: pathlib.Path, tmp_path: pathlib.Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     """The whole path: list, sweep, persist as JSON, render pages from the file."""
     row = {"name": "demo", "isFork": False, "isArchived": False, "visibility": "PUBLIC"}
-    monkeypatch.setattr(
-        cli,
-        "list_estate",
-        lambda _owner, hidden, rulings: classify_repositories([row], hidden, rulings),
-    )
-    monkeypatch.setattr(cli, "build_config", lambda *_args: _config(clone.parent))
-    monkeypatch.setattr(cli, "github_token", lambda: None)
+    _stub_sweep(monkeypatch, clone, [row])
     sweep_file, site = tmp_path / "sweep.json", tmp_path / "site"
     cli.app(
         ["sweep", str(sweep_file), "--hidden-private", "11"],
@@ -263,6 +273,73 @@ def test_cli_sweep_then_render_publishes_the_finding_text(
     assert "R-1" in page, "the finding code is on the detail page"
     assert 'id="always-red"' in page, "the rule has an anchor"
     assert "11 private repositories not shown" in index, "--hidden-private reaches it"
+
+
+@pytest.mark.usefixtures("in_process_pool")
+def test_cli_sweep_applies_the_exclusions_file(
+    clone: pathlib.Path, tmp_path: pathlib.Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """`--exclusions` drops one repository and marks another, end to end."""
+    rows = [
+        {"name": n, "isFork": False, "isArchived": False, "visibility": "PUBLIC"}
+        for n in ("demo", "mirror")
+    ]
+    exclusions = tmp_path / "exclusions.toml"
+    entries = (
+        ("mirror", "excluded", "upstream copy"),
+        ("demo", "pending", "ruling awaited"),
+    )
+    exclusions.write_text(
+        "".join(
+            f'[[repository]]\nname = "{n}"\nstatus = "{st}"\nreason = "{why}"\n'
+            for n, st, why in entries
+        ),
+        "utf-8",
+    )
+    _stub_sweep(monkeypatch, clone, rows)
+    sweep_file, site = tmp_path / "sweep.json", tmp_path / "site"
+    args = ["sweep", str(sweep_file), "--exclusions", str(exclusions)]
+    cli.app(args, result_action="return_value")
+    cli.app(["render", str(sweep_file), str(site)], result_action="return_value")
+    document = json.loads(sweep_file.read_text("utf-8"))
+    assert [r["name"] for r in document["repos"]] == ["demo"], "mirror is not swept"
+    assert document["excluded"]["named"] == [
+        {"name": "mirror", "reason": "upstream copy"}
+    ], "the exclusion and its reason are recorded"
+    index = (site / "index.html").read_text("utf-8")
+    expected = (
+        "mirror (upstream copy)",
+        "Pending ruling: ruling awaited",
+        "demo (ruling awaited)",
+    )
+    missing = [text for text in expected if text not in index]
+    assert not missing, f"footer and row mark lack {missing}"
+    assert not (site / "repos" / "mirror.html").exists(), "no page for mirror"
+
+
+@pytest.mark.usefixtures("in_process_pool")
+def test_only_limits_the_pending_list_to_the_swept_repositories(
+    clone: pathlib.Path, tmp_path: pathlib.Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The footer must not call an unswept repository swept and counted."""
+    rows = [
+        {"name": n, "isFork": False, "isArchived": False, "visibility": "PUBLIC"}
+        for n in ("demo", "other")
+    ]
+    exclusions = tmp_path / "exclusions.toml"
+    exclusions.write_text(
+        "".join(
+            f'[[repository]]\nname = "{n}"\nstatus = "pending"\nreason = "awaited"\n'
+            for n in ("demo", "other")
+        ),
+        "utf-8",
+    )
+    _stub_sweep(monkeypatch, clone, rows)
+    sweep_file = tmp_path / "sweep.json"
+    args = ["sweep", str(sweep_file), "--exclusions", str(exclusions), "--only", "demo"]
+    cli.app(args, result_action="return_value")
+    pending = json.loads(sweep_file.read_text("utf-8"))["excluded"]["pending"]
+    assert [r["name"] for r in pending] == ["demo"], "only the swept repository"
 
 
 def test_build_config_discovers_the_pinned_rules_and_hides_the_token(

@@ -342,7 +342,7 @@ min_confidence = 60
 # `also_copy` or guard themselves with a skipif. See the shared-actions
 # caller guide (docs/mutation-mutmut-workflow.md).
 source_paths = ["concordat_dashboard/"]
-also_copy = ["scripts/", ".github/", "Makefile", "pyproject.toml"]
+also_copy = ["scripts/", ".github/", "Makefile", "pyproject.toml", "exclusions.toml"]
 pytest_add_cli_args_test_selection = ["tests/"]
 
 [tool.pytest.ini_options]
