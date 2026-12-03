@@ -1,5 +1,6 @@
 """Read and write the sweep as JSON, so `sweep` and `render` can run apart."""
 
+import dataclasses
 import json
 import typing as typ
 
@@ -10,6 +11,7 @@ from .model import (
     Finding,
     RepoResult,
     RuleInfo,
+    Ruling,
     State,
     Sweep,
     Trait,
@@ -145,14 +147,32 @@ def vars_excluded(excluded: Excluded) -> Json:
     Returns
     -------
     Json
-        Forks, archived, private and empty counts.
+        Forks, archived, private and empty counts, and the named rulings.
     """
     return {
         "forks": excluded.forks,
         "archived": excluded.archived,
         "private": excluded.private,
         "empty": excluded.empty,
+        "named": [dataclasses.asdict(r) for r in excluded.named],
+        "pending": [dataclasses.asdict(r) for r in excluded.pending],
     }
+
+
+def _excluded_from_json(raw: Json) -> Excluded:
+    """Rebuild the exclusions; sweeps written before rulings carry none.
+
+    Returns
+    -------
+    Excluded
+        The exclusions.
+    """
+    counts = {k: v for k, v in raw.items() if k not in {"named", "pending"}}
+    return Excluded(
+        **counts,
+        named=tuple(Ruling(**r) for r in raw.get("named", [])),
+        pending=tuple(Ruling(**r) for r in raw.get("pending", [])),
+    )
 
 
 def loads(text: str) -> Sweep:
@@ -183,6 +203,6 @@ def loads(text: str) -> Sweep:
         concordat_commit=raw["concordat_commit"],
         rules=tuple(_rule_from_json(r) for r in raw["rules"]),
         repos=tuple(_repo_from_json(r) for r in raw["repos"]),
-        excluded=Excluded(**raw["excluded"]),
+        excluded=_excluded_from_json(raw["excluded"]),
         authenticated=raw.get("authenticated", True),
     )

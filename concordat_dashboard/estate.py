@@ -7,14 +7,18 @@ output, including the sweep file.
 
 import dataclasses
 import json
+import logging
 import typing as typ
 
-from .model import Excluded
+from .model import Excluded, Ruling
 from .process import CommandFailedError, gh
+from .rulings import NO_RULINGS, Rulings
 
 PUBLIC = "PUBLIC"
 LIST_FIELDS = "name,isFork,isArchived,isEmpty,visibility"
 LIST_LIMIT = 1000
+
+log = logging.getLogger(__name__)
 
 
 class IncompleteListingError(RuntimeError):
@@ -36,6 +40,7 @@ class Estate:
 def classify_repositories(
     rows: list[dict[str, typ.Any]],
     hidden_private: int | None = None,
+    rulings: Rulings = NO_RULINGS,
 ) -> Estate:
     """Split a repository listing into the swept set and exclusion counts.
 
@@ -47,6 +52,10 @@ def classify_repositories(
         How many private repositories exist but are invisible to the caller's
         token (a CI token sees only public ones). Used only when the listing
         shows none.
+    rulings
+        The exclusions file. Public repositories it excludes are dropped before
+        any other classification; those it marks pending are swept and
+        recorded. A name absent from the public listing is ignored with a note.
 
     Returns
     -------
@@ -64,6 +73,8 @@ def classify_repositories(
     """
     public = [row for row in rows if row["visibility"] == PUBLIC]
     private = len(rows) - len(public)
+    named = _present(rulings.excluded, public)
+    public = [row for row in public if row["name"] not in {r.name for r in named}]
     active = [r for r in public if not r["isFork"] and not r["isArchived"]]
     # A repository with no commits has no default branch to fetch.
     swept = [r for r in active if not r.get("isEmpty", False)]
@@ -72,11 +83,38 @@ def classify_repositories(
         archived=sum(1 for r in public if r["isArchived"] and not r["isFork"]),
         private=private or hidden_private,
         empty=len(active) - len(swept),
+        named=named,
+        pending=_present(rulings.pending, swept),
     )
     return Estate(tuple(sorted(r["name"] for r in swept)), excluded)
 
 
-def list_estate(owner: str, hidden_private: int | None = None) -> Estate:
+def _present(
+    rulings: tuple[Ruling, ...], rows: list[dict[str, typ.Any]]
+) -> tuple[Ruling, ...]:
+    """Keep the rulings whose repository is in *rows*, noting those that are not.
+
+    A name that is not listed (renamed, deleted or private) is neither shown nor
+    logged: the page and the run log name only repositories they can see.
+
+    Returns
+    -------
+    tuple[Ruling, ...]
+        The rulings with a matching row, in their given order.
+    """
+    listed = {row["name"] for row in rows}
+    # A count, never names: an unmatched name may be a private repository.
+    unmatched = sum(1 for ruling in rulings if ruling.name not in listed)
+    if unmatched:
+        log.info("%d ruling(s) match no swept repository; ignored", unmatched)
+    return tuple(r for r in rulings if r.name in listed)
+
+
+def list_estate(
+    owner: str,
+    hidden_private: int | None = None,
+    rulings: Rulings = NO_RULINGS,
+) -> Estate:
     """Ask GitHub for *owner*'s repositories and classify them.
 
     One GraphQL-backed listing call; no per-repository API reads.
@@ -86,6 +124,8 @@ def list_estate(owner: str, hidden_private: int | None = None) -> Estate:
     owner
         The GitHub user or organization.
     hidden_private
+        See `classify_repositories`.
+    rulings
         See `classify_repositories`.
 
     Returns
@@ -113,4 +153,4 @@ def list_estate(owner: str, hidden_private: int | None = None) -> Estate:
     if len(rows) >= LIST_LIMIT:
         message = f"the listing reached its limit of {LIST_LIMIT}; raise LIST_LIMIT"
         raise IncompleteListingError(message)
-    return classify_repositories(rows, hidden_private)
+    return classify_repositories(rows, hidden_private, rulings)

@@ -10,6 +10,7 @@ import cyclopts
 
 from .estate import list_estate
 from .render import write_site
+from .rulings import load_rulings
 from .runner import UNKNOWN_COMMIT, concordat_identity, github_token
 from .serialize import dumps, loads
 from .sweep import Locations, build_config, run_sweep
@@ -40,6 +41,9 @@ class SweepOptions:
         Keep each checkout after it is swept (otherwise it is removed).
     hidden_private
         Private repositories invisible to this token, for the page's count.
+    exclusions
+        The exclusions file: repositories ruled out of the sweep or pending a
+        ruling. It must exist; a malformed file fails the run.
     only
         Sweep just these repositories (for development).
     """
@@ -51,6 +55,7 @@ class SweepOptions:
     workers: int = 4
     keep_trees: bool = False
     hidden_private: int | None = None
+    exclusions: pathlib.Path = pathlib.Path("exclusions.toml")
     only: tuple[str, ...] = ()
 
 
@@ -68,10 +73,15 @@ def _sweep(options: SweepOptions) -> str:
     locations = Locations(
         options.workdir, options.pin_cache, options.local_root, options.keep_trees
     )
-    estate = list_estate(options.owner, options.hidden_private)
+    rulings = load_rulings(options.exclusions)
+    estate = list_estate(options.owner, options.hidden_private, rulings)
     if options.only:
+        # The footer says pending repositories are swept, so list only those.
+        pending = tuple(r for r in estate.excluded.pending if r.name in options.only)
         estate = dataclasses.replace(
-            estate, names=tuple(n for n in estate.names if n in options.only)
+            estate,
+            names=tuple(n for n in estate.names if n in options.only),
+            excluded=dataclasses.replace(estate.excluded, pending=pending),
         )
     config = build_config(options.owner, locations, github_token())
     return dumps(run_sweep(config, estate, options.workers))
