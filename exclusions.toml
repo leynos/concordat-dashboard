@@ -1,0 +1,70 @@
+# Repositories the coupon leaves out, or marks while a ruling is awaited.
+#
+# The coupon is public: list public repository names only, and keep each reason
+# short and neutral. status is "excluded" (not swept, not counted, named in the
+# footer) or "pending" (still swept and counted, marked on its row).
+
+[[repository]]
+name = "cog"
+status = "excluded"
+reason = "out of scope by owner decision"
+
+[[repository]]
+name = "elorg"
+status = "excluded"
+reason = "demonstration project, kept unchanged"
+
+[[repository]]
+name = "full-monty"
+status = "excluded"
+reason = "mirror of an upstream project"
+
+[[repository]]
+name = "gpui-component"
+status = "excluded"
+reason = "mirror of an upstream project"
+
+[[repository]]
+name = "indradb"
+status = "excluded"
+reason = "mirror of an upstream project"
+
+[[repository]]
+name = "fabro"
+status = "excluded"
+reason = "mirror of an upstream project"
+
+[[repository]]
+name = "weave"
+status = "excluded"
+reason = "mirror of an upstream project"
+
+[[repository]]
+name = "vibe-kanban"
+status = "excluded"
+reason = "mirror of an upstream project"
+
+[[repository]]
+name = "whitaker-dylint"
+status = "excluded"
+reason = "fork maintained separately until whitaker adopts it"
+
+[[repository]]
+name = "cupcake"
+status = "pending"
+reason = "scope ruling awaited"
+
+[[repository]]
+name = "comrade-docker"
+status = "pending"
+reason = "scope ruling awaited"
+
+[[repository]]
+name = "weaver-py"
+status = "pending"
+reason = "scope ruling awaited"
+
+[[repository]]
+name = "mxd-www"
+status = "pending"
+reason = "scope ruling awaited"

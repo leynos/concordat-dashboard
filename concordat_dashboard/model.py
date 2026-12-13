@@ -84,13 +84,28 @@ class RepoResult:
 
 
 @dataclasses.dataclass(frozen=True, slots=True)
+class Ruling:
+    """A public repository named by the exclusions file, with the public reason."""
+
+    name: str
+    reason: str
+
+
+@dataclasses.dataclass(frozen=True, slots=True)
 class Excluded:
-    """Counts of repositories left out of the sweep; never names."""
+    """Repositories left out of the sweep.
+
+    Forks, archived, private and empty repositories are only counted, never
+    named. `named` lists the public repositories excluded by ruling, and
+    `pending` those still swept while a ruling is awaited.
+    """
 
     forks: int
     archived: int
     private: int | None
     empty: int = 0
+    named: tuple[Ruling, ...] = ()
+    pending: tuple[Ruling, ...] = ()
 
 
 @dataclasses.dataclass(frozen=True, slots=True)

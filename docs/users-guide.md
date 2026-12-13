@@ -31,6 +31,15 @@ Excluded from the sweep are forks, archived repositories and empty repositories
 (no commit to fetch); private repositories are never listed, and the page says
 only how many there are when that count is known.
 
+`exclusions.toml` at the repository root rules further public repositories in
+or out. Each `[[repository]]` table has a `name`, a `status` and a one-line,
+neutral `reason`; the page is public, so list public names only. A repository
+with status `excluded` is dropped before the sweep (it costs no checkout and
+enters no count) and is named with its reason in the page footer. One with
+status `pending` is swept and counted as usual, but its row carries a dagger
+until a ruling is made. A name that the listing does not show is ignored, and a
+malformed or missing file fails the run. `--exclusions` selects another file.
+
 ## Building the coupon locally
 
 Run `make site` to sweep the clones under `LOCAL_ROOT` (default: the parent
