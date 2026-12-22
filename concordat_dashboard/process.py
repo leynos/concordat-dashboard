@@ -74,7 +74,7 @@ def _run_bounded(command: SafeCmd) -> CommandResult:
             outcome["result"] = asyncio.run(
                 asyncio.wait_for(command.run(), DEADLINE_SECONDS)
             )
-        except BaseException as error:  # ruff: ignore[blind-except] - handed to the caller
+        except BaseException as error:  # ruff: ignore[catch-exception-or-base-exception] - handed to the caller
             outcome["error"] = error
 
     worker = threading.Thread(target=target, daemon=True)
