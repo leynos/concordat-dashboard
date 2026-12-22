@@ -179,7 +179,7 @@ class Runner:
         """
         try:
             result = run_rule(rule_id, tree, envelope_builder=self._builder)
-        except Exception as error:  # ruff: ignore[blind-except] - any rule failure becomes one cell's reason
+        except Exception as error:  # ruff: ignore[catch-exception-or-base-exception] - any rule failure becomes one cell's reason
             # Only the exception class is published; its message could carry
             # anything a rule read.
             reason = f"the rule could not run ({type(error).__name__})"

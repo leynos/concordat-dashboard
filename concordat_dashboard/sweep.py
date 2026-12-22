@@ -91,7 +91,7 @@ class SweepConfig:
 
 
 @contextlib.contextmanager
-def _tree_dir(config: SweepConfig) -> cabc.Iterator[pathlib.Path]:
+def _tree_dir(config: SweepConfig) -> cabc.Generator[pathlib.Path]:
     """Yield an empty directory for one checkout; remove it unless kept.
 
     Yields
