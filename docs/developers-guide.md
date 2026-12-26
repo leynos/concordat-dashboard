@@ -217,3 +217,9 @@ exclusions to `typos.local.toml`; never edit generated `typos.toml` by hand.
 
 The builder requires Python 3.14 or newer, so the Makefile passes
 `--python 3.14` to `uv tool run`; keep it when the interpreter matrix changes.
+
+## Check the dependency lock
+
+Run `uv lock --check` before `make build`. Pull-request CI checks the committed
+lock before a sync can update it. After an intentional dependency change, run
+`uv lock` and review the resulting `uv.lock` diff alongside the manifest.
